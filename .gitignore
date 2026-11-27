@@ -1,0 +1,13 @@
+# Maven
+target/
+
+# IDE
+.idea/
+*.iml
+nbactions.xml
+nb-configuration.xml
+.vscode/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
