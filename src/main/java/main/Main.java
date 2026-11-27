@@ -1,38 +1,31 @@
 package main;
 
+import igu.InterfazRecordatorios;
+import igu.MarcoPrincipal;
+import javafx.application.Application;
+import javafx.application.Platform;
+import javafx.stage.Stage;
 import notificaciones.NotificacionesEscritorio;
 import notificaciones.Registro;
 import persistencia.RepositorioRecordatorios;
 import servicios.GestorRecordatorios;
 import servicios.ServicioSonido;
-import igu.MarcoPrincipal;
-import igu.InterfazRecordatorios;
-import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
 
-public class Main {
+public class Main extends Application {
     private static GestorRecordatorios gestor;
     private static ServicioSonido servicioSonido;
     private static NotificacionesEscritorio notificacionesEscritorio;
+    private static InterfazRecordatorios observadorInterfaz;
 
-    public static void main(String[] argumentos) {
-        SwingUtilities.invokeLater(Main::startApplication);
-        Runtime.getRuntime().addShutdownHook(new Thread(Main::shutdown, "cierre-recordatorios"));
-    }
-
-    private static void startApplication() {
-        try {
-            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-        } catch (Exception excepcionIgnorada) {
-        }
-
+    @Override
+    public void start(Stage stage) {
         gestor = new GestorRecordatorios(new RepositorioRecordatorios());
         servicioSonido = new ServicioSonido();
-        InterfazRecordatorios observadorInterfaz = new InterfazRecordatorios();
+        observadorInterfaz = new InterfazRecordatorios();
 
-        MarcoPrincipal marco = new MarcoPrincipal(gestor, Main::shutdownAndExit);
+        MarcoPrincipal marco = new MarcoPrincipal(stage, gestor, Main::shutdownAndExit);
         notificacionesEscritorio = marco.getDesktopNotifications();
-        observadorInterfaz.setRefreshAction(marco::refresh);
+        observadorInterfaz.setEventAction(marco::handleEvent);
 
         gestor.agregarObservador(notificacionesEscritorio);
         gestor.agregarObservador(servicioSonido);
@@ -40,17 +33,24 @@ public class Main {
         gestor.agregarObservador(observadorInterfaz);
 
         gestor.start();
-        marco.setVisible(true);
+        marco.show();
+    }
+
+    @Override
+    public void stop() {
+        shutdown();
     }
 
     private static void shutdownAndExit() {
         shutdown();
-        System.exit(0);
+        Platform.exit();
     }
 
     private static synchronized void shutdown() {
         if (gestor != null) {
             gestor.eliminarObservador(servicioSonido);
+            gestor.eliminarObservador(notificacionesEscritorio);
+            gestor.eliminarObservador(observadorInterfaz);
             gestor.shutdown();
             gestor = null;
         }
@@ -59,8 +59,13 @@ public class Main {
             servicioSonido = null;
         }
         if (notificacionesEscritorio != null) {
-            notificacionesEscritorio.removeTrayIcon();
+            notificacionesEscritorio.shutdown();
             notificacionesEscritorio = null;
         }
+        observadorInterfaz = null;
+    }
+
+    public static void main(String[] argumentos) {
+        Application.launch(Main.class, argumentos);
     }
 }

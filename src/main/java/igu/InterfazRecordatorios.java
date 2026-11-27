@@ -1,22 +1,26 @@
 package igu;
 
+import javafx.application.Platform;
 import observador.EventoRecordatorio;
 import observador.ObservadorRecordatorios;
+
 import java.util.concurrent.atomic.AtomicReference;
-import javax.swing.SwingUtilities;
+import java.util.function.Consumer;
 
 public class InterfazRecordatorios implements ObservadorRecordatorios {
-    private final AtomicReference<Runnable> accionActualizar = new AtomicReference<>();
+    private final AtomicReference<Consumer<EventoRecordatorio>> accionEvento = new AtomicReference<>();
 
-    public void setRefreshAction(Runnable accionActualizar) {
-        this.accionActualizar.set(accionActualizar);
+    public void setEventAction(Consumer<EventoRecordatorio> accionEvento) {
+        this.accionEvento.set(accionEvento);
     }
 
     @Override
     public void recibirEventoRecordatorio(EventoRecordatorio evento) {
-        Runnable accion = accionActualizar.get();
-        if (accion != null) {
-            SwingUtilities.invokeLater(accion);
-        }
+        Platform.runLater(() -> {
+            Consumer<EventoRecordatorio> accion = accionEvento.get();
+            if (accion != null) {
+                accion.accept(evento);
+            }
+        });
     }
 }
