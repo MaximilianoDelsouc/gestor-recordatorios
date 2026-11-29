@@ -11,6 +11,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -24,6 +25,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import javafx.stage.Screen;
 import modelo.EstadoRecordatorio;
 import modelo.Recordatorio;
 import notificaciones.NotificacionesEscritorio;
@@ -84,10 +86,13 @@ public class MarcoPrincipal {
                 this::show, this.accionSalida);
 
         stage.setTitle("Gestor de Recordatorios");
-        stage.setMinWidth(1080);
-        stage.setMinHeight(700);
-        stage.setWidth(1366);
-        stage.setHeight(820);
+        javafx.geometry.Rectangle2D areaPantalla = Screen.getPrimary().getVisualBounds();
+        double anchoMinimo = Math.min(780, areaPantalla.getWidth());
+        double altoMinimo = Math.min(520, areaPantalla.getHeight());
+        stage.setMinWidth(anchoMinimo);
+        stage.setMinHeight(altoMinimo);
+        stage.setWidth(Math.max(anchoMinimo, Math.min(1366, areaPantalla.getWidth() * 0.94)));
+        stage.setHeight(Math.max(altoMinimo, Math.min(820, areaPantalla.getHeight() * 0.94)));
         stage.setOnCloseRequest(evento -> {
             if (notificacionesEscritorio.hasTrayIcon()) {
                 evento.consume();
@@ -101,7 +106,7 @@ public class MarcoPrincipal {
         raiz.getStyleClass().add("app-root");
         raiz.setPadding(new Insets(14));
         raiz.setCenter(createMainContent());
-        Scene escena = new Scene(raiz, 1366, 820);
+        Scene escena = new Scene(raiz, stage.getWidth(), stage.getHeight());
         escena.getStylesheets().add(getClass().getResource("/styles.css").toExternalForm());
         stage.setScene(escena);
 
@@ -168,7 +173,9 @@ public class MarcoPrincipal {
     private HBox createMainContent() {
         VBox columnaIzquierda = new VBox(14, createCalendarCard(), createFormCard());
         columnaIzquierda.setPrefWidth(340);
-        columnaIzquierda.setMinWidth(320);
+        columnaIzquierda.setMinWidth(280);
+        ScrollPane panelIzquierdo = createSideScrollPane(columnaIzquierda, 340);
+        panelIzquierdo.setMinWidth(280);
 
         VBox columnaCentral = createRegistryColumn();
         HBox.setHgrow(columnaCentral, Priority.ALWAYS);
@@ -176,10 +183,34 @@ public class MarcoPrincipal {
         VBox columnaDerecha = createObserverColumn();
         columnaDerecha.setPrefWidth(250);
         columnaDerecha.setMinWidth(230);
+        ScrollPane panelDerecho = createSideScrollPane(columnaDerecha, 250);
+        panelDerecho.setMinWidth(230);
 
-        HBox contenido = new HBox(20, columnaIzquierda, columnaCentral, columnaDerecha);
+        HBox contenido = new HBox(20, panelIzquierdo, columnaCentral, panelDerecho);
         contenido.setAlignment(Pos.TOP_LEFT);
+        contenido.widthProperty().addListener((observable, anterior, ancho) -> {
+            boolean mostrarObserver = ancho.doubleValue() >= 1180;
+            panelDerecho.setVisible(mostrarObserver);
+            panelDerecho.setManaged(mostrarObserver);
+
+            if (ancho.doubleValue() < 900) {
+                panelIzquierdo.setPrefWidth(300);
+            } else {
+                panelIzquierdo.setPrefWidth(340);
+            }
+        });
         return contenido;
+    }
+
+    private ScrollPane createSideScrollPane(VBox contenido, double anchoPreferido) {
+        ScrollPane panel = new ScrollPane(contenido);
+        panel.getStyleClass().add("side-scroll-pane");
+        panel.setFitToWidth(true);
+        panel.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        panel.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        panel.setPrefViewportWidth(anchoPreferido);
+        panel.setMaxWidth(Double.MAX_VALUE);
+        return panel;
     }
 
     private VBox createCalendarCard() {
